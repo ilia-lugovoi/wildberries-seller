@@ -58,3 +58,7 @@ sources:
         description: >
           Справочник тарифов доставки.
           Содержит 25 уникальных subjects.
+      
+      - name: v_orders
+        description: >
+          Готовая витрина заказов.

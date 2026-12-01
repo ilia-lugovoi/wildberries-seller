@@ -1,7 +1,7 @@
 select
     id::text as id,
 
-    date::date as order_dt,
+    date::timestamp as order_dt,
     lastchangedate::date as last_change_dt,
 
     supplierarticle::text as supplier_article,
@@ -16,8 +16,9 @@ select
     warehousename::text as warehouse_name,
     oblast::text as oblast,
 
-    odid::bigint as od_id,
-    nmid::bigint as nm_id,
+    odid::text as od_id,
+    nmid::text as nm_id,
+    gnumber::text as g_number,
 
     subject::text as subject,
     category::text as category,

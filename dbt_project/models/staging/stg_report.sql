@@ -29,18 +29,18 @@ select
 
     delivery_rub::numeric as delivery_rub,
 
-    gi_id::bigint as gi_id,
+    gi_id::text as gi_id,
     gi_box_type_name::text as gi_box_type_name,
 
     bonus_type_name::text as bonus_type_name,
     penalty::numeric as penalty,
     additional_payment::numeric as additional_payment,
 
-    realizationreport_id::bigint as realizationreport_id,
-    rid::bigint as rid,
+    realizationreport_id::text as realizationreport_id,
+    rid::text as rid,
     id::text as id,
     srid::text as srid,
-    nm_id::bigint as nm_id,
+    nm_id::text as nm_id,
     sa_name::text as sa_name,
     dag_date::date as load_date,
     date_from::date as report_date_from,

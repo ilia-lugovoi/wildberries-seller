@@ -20,17 +20,17 @@ select
 
     warehousename::text as warehouse_name,
     countryname::text as country,
-    oblastokrugname::text as oblast,
+    oblastokrugname::text as geo_parent,
     regionname::text as region,
 
     saleid::text as sale_id,
-    odid::bigint as od_id,
+    odid::text as od_id,
 
-    forpay::numeric(14, 2) as for_pay,
     finishedprice::numeric(14, 2) as finished_price,
     pricewithdisc::numeric(14, 2) as price_with_disc,
+    forpay::numeric(14, 2) as for_pay,
 
-    nmid::bigint as nm_id,
+    nmid::text as nm_id,
 
     subject::text as subject,
     category::text as category,

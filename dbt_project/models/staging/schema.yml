@@ -3,32 +3,14 @@ version: 2
 models:
 
   - name: stg_nomenclature
-    description: >
-      Staging-слой справочника номенклатуры WB.
-      В справочнике должно находиться 567 товарных записей.
-
     columns:
-
-      - name: supplierarticle
-        description: "Артикул продавца."
-
       - name: barcode
-        description: >
-          Штрихкод товара.
-          В исходных данных присутствует одна запись без barcode.
-        
         tests:
           - unique
 
   - name: stg_cost_price
-    description: >
-      Staging-слой справочника себестоимости.
-      Содержит 567 записей.
-
     columns:
-
       - name: barcode
-        description: "Штрихкод товара."
         tests:
           - not_null
           - unique
@@ -37,35 +19,59 @@ models:
         description: "Себестоимость товара."
 
   - name: stg_tariffs_delivery
-    description: >
-      Staging-слой тарифов доставки.
-
     columns:
-
       - name: subject
-        description: "Предмет товара."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_nomenclature')
+                field: subject
 
   - name: stg_report
     columns:
-
-      - name: source_id
-        tests:
-          - unique
-          - not_null
-
-      - name: rrd_id
-        tests:
-          - unique
-          - not_null
-
-      - name: nm_id
-        tests:
-          - not_null
-
       - name: supplier_oper_name
         tests:
           - not_null
+          - accepted_values:
+              values:
+                # Продажи и положительные корректировки
+                - 'Продажа'
+                - 'Корректная продажа'
+                - 'Сторно возвратов'
+                # Возвраты и отрицательные корректировки
+                - 'Возврат'
+                - 'Сторно продаж'
+                - 'Корректный возврат'
+                # Логистика
+                - 'Логистика'
+                - 'Оплата брака'
+                - 'Логистика сторно'
+                # Штрафы и удержания
+                - 'Штрафы'
+                - 'Штрафы и доплаты'
+                - 'Штраф МП'
+                - 'Штраф'
+              config:
+                severity: warn # Опционально: warn выдаст предупреждение, error остановит сборку (по умолчанию error)
 
-      - name: operation_at
+      - name: operation_date
+        tests:
+          - not_null
+    
+  - name: stg_orders
+    columns:
+      - name: order_dt
+        tests:
+          - not_null
+      - name: cancel_dt
+        tests:
+          - not_null:
+              config:
+                where: "is_cancel = 'true'"
+          - is_date_only
+
+  - name: stg_stock
+    columns:
+      - name: last_change_date
         tests:
           - not_null

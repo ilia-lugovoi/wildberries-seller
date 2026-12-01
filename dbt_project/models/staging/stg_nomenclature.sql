@@ -3,15 +3,14 @@ select
     subject,
     category,
     brand,
-
-    case
-        when barcode is null and supplierarticle = 'supplierArticle 97' then '2000939535947'::text
-        else barcode::text
-    end as barcode,
+    barcode::text as barcode,
 
     размер::text as size,
     рекомендуемая_цена::numeric as rec_price,
     цвет as color,
-    страна_производства as orig_country
+    страна_производства as orig_country,
+
+    объем_товара as cargo_volume
+
 
 from {{ source('raw', 'nomenclature') }}
