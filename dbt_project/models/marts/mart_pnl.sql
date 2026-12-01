@@ -1,118 +1,4 @@
-with data_agg as (
-    select
-        operation_date,
-        barcode,
-        stock_name,
-
-        sum(
-            case
-                when supplier_oper_name in (
-                    'Продажа',
-                    'Корректная продажа',
-                    'Сторно возвратов'
-                )
-                then quantity
-                else 0
-            end
-        ) as sales_qty,
-
-        sum(
-            case
-                when supplier_oper_name in (
-                    'Возврат',
-                    'Сторно продаж',
-                    'Корректный возврат'
-                )
-                then quantity
-                else 0
-            end
-        ) as return_qty,
-
-        sum(
-            case
-                when supplier_oper_name in (
-                    'Продажа',
-                    'Корректная продажа',
-                    'Сторно возвратов'
-                )
-                then retail_price_withdisc_rub * quantity
-                else 0
-            end
-        ) as sales_retail_price_withdisc_rub,
-
-        sum(
-            case
-                when supplier_oper_name in (
-                    'Возврат',
-                    'Сторно продаж',
-                    'Корректный возврат'
-                )
-                then retail_price_withdisc_rub * quantity
-                else 0
-            end
-        ) as return_retail_price_withdisc_rub,
-
-        sum(
-            case
-                when supplier_oper_name in (
-                    'Продажа',
-                    'Корректная продажа',
-                    'Сторно возвратов'
-                )
-                then ppvz_for_pay * quantity
-                else 0
-            end
-        ) as sales_for_pay,
-
-        sum(
-            case
-                when supplier_oper_name in (
-                    'Возврат',
-                    'Сторно продаж',
-                    'Корректный возврат'
-                )
-                then ppvz_for_pay * quantity
-                else 0
-            end
-        ) as return_for_pay,
-
-        sum(
-            case
-                when supplier_oper_name in (
-                    'Логистика',
-                    'Оплата брака'
-                )
-                then delivery_rub
-                else 0
-            end
-        ) as logistics_expense,
-
-        sum(
-            case
-                when supplier_oper_name = 'Логистика сторно'
-                then delivery_rub
-                else 0
-            end
-        ) as logistics_storno,
-        
-        sum(
-            case
-                when supplier_oper_name in (
-                    'Штрафы',
-                    'Штрафы и доплаты',
-                    'Штраф МП',
-                    'Штраф'
-                )
-                then penalty
-                else 0
-            end
-        ) as penalties
-
-    from {{ ref('int_pnl') }} 
-    group by operation_date, barcode, stock_name
-),
-
-prep_data as (
+with prep_data as (
     select
         da.operation_date,
         da.barcode,
@@ -134,48 +20,56 @@ prep_data as (
 
         da.sales_for_pay - da.return_for_pay as net_for_pay,
 
-        c.cost_price * (da.sales_qty - da.return_qty) as cogs,
-
-        c.cost_price is not null as is_cogs_available,
+        coalesce(c.cost_price, 0) * (da.sales_qty - da.return_qty) as cogs,
 
         (da.sales_retail_price_withdisc_rub - da.return_retail_price_withdisc_rub)
             - (da.sales_for_pay - da.return_for_pay)
             as wb_commission,
 
+        da.ppvz_vw + da.ppvz_vw_nds as wb_net_fee,
+        da.ppvz_reward as pvz_reward,
+
         da.logistics_expense - da.logistics_storno as net_logistics,
 
-        da.penalties
+        coalesce(da.penalties, 0) as penalties
 
-    from data_agg da
+    from {{ ref('int_pnl') }} da
     left join {{ ref('stg_cost_price') }} c
         on da.barcode = c.barcode
-),
-
-final_data as (
-    select
-        pd.*,
-
-        pd.net_for_pay - pd.cogs as gross_profit,
-
-        pd.net_for_pay
-            - pd.cogs
-            - pd.wb_commission
-            - pd.net_logistics
-            - pd.penalties
-            as marketplace_contribution,
-
-        n.supplier_article,
-        n.subject,
-        n.category,
-        n.brand,
-        n.size,
-        n.size_group,
-        n.color,
-        n.orig_country,
-        n.rec_price
-    from prep_data pd
-    left join {{ ref('int_nomenclature') }} n
-        on pd.barcode = n.barcode
 )
 
-select * from final_data
+select
+    operation_date,
+    barcode,
+    stock_name,
+
+    sales_qty,
+    return_qty,
+    net_sales_qty,
+
+    sales_retail_price_withdisc_rub,
+    return_retail_price_withdisc_rub,
+    net_retail_price_withdisc_rub,
+
+    cogs,
+
+    net_retail_price_withdisc_rub - cogs as gross_profit_m1,
+
+    sales_for_pay,
+    return_for_pay,
+    net_for_pay,
+
+    wb_commission,
+    wb_net_fee,
+    pvz_reward,
+    wb_commission - (wb_net_fee + pvz_reward) as spp_and_adjustments,
+    net_logistics,
+    penalties,
+
+    net_for_pay
+        - cogs
+        - net_logistics
+        - penalties
+        as gross_profit_m2
+
+from prep_data
