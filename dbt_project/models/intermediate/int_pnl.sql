@@ -1,72 +1,181 @@
+with data_agg as (
+    select
+        s.rrd_id,
+        s.shk_id,
+
+        coalesce(s.barcode, 'UNKNOWN') as barcode,
+
+        s.doc_type_name,
+        s.supplier_oper_name,
+
+        s.operation_date,
+        s.order_dt,
+        s.sale_dt,
+
+        s.quantity,
+        s.return_amount,
+
+        s.retail_price,
+        s.sale_percent,
+
+        s.retail_price_withdisc_rub,
+        s.commission_percent,
+
+        s.ppvz_for_pay,
+        s.ppvz_sales_commission,
+        s.ppvz_vw,
+        s.ppvz_reward,
+        s.ppvz_vw_nds,
+
+        s.delivery_rub,
+
+        s.gi_id,
+        s.gi_box_type_name,
+
+        s.bonus_type_name,
+        s.penalty,
+        s.additional_payment,
+
+        s.realizationreport_id,
+        s.rid,
+        s.srid,
+        s.nm_id,
+        s.sa_name,
+
+        s.load_date,
+        s.report_date_from,
+        s.report_date_to,
+
+        s.delivery_amount,
+
+        s.stock_name,
+        s.site_country,
+        s.ppvz_office_id,
+
+        s.supplier_promo,
+
+        s.ppvz_spp_prc,
+        s.ppvz_kvw_prc_base,
+        s.ppvz_kvw_prc
+
+    from {{ ref('stg_report') }} s
+    left join {{ ref('int_nomenclature') }} n
+        on s.barcode = n.barcode
+    where s.operation_date >= '{{ var("sales_start_date") }}'
+)
+
 select
-    rrd_id,
-    shk_id,
-
-    barcode as source_barcode,
-
-    case
-        when barcode is null
-            or barcode not in (
-                select distinct barcode
-                from {{ ref('int_nomenclature') }}
-                where barcode is not null
-            )
-        then 'UNKNOWN'
-        else barcode
-    end as barcode,
-
-    doc_type_name,
-    supplier_oper_name,
-
     operation_date,
-    order_dt,
-    sale_dt,
-
-    quantity,
-    return_amount,
-
-    retail_price * 3.5 as retail_price, -- *3.5 - корректировка обезличенных данных
-    sale_percent,
-
-    retail_price_withdisc_rub * 3.5 as retail_price_withdisc_rub, -- *3.5 - корректировка обезличенных данных
-    commission_percent,
-
-    ppvz_for_pay * 3.5 as ppvz_for_pay, -- *3.5 - корректировка обезличенных данных
-    ppvz_sales_commission,
-    ppvz_vw,
-    ppvz_reward,
-    ppvz_vw_nds,
-
-    delivery_rub,
-
-    gi_id,
-    gi_box_type_name,
-
-    bonus_type_name,
-    penalty,
-    additional_payment,
-
-    realizationreport_id,
-    rid,
-    srid,
-    nm_id,
-    sa_name,
-
-    load_date,
-    report_date_from,
-    report_date_to,
-
-    delivery_amount,
-
+    barcode,
     stock_name,
-    site_country,
-    ppvz_office_id,
 
-    supplier_promo,
+    sum(
+        case
+            when supplier_oper_name in (
+                'Продажа',
+                'Корректная продажа',
+                'Сторно возвратов'
+            )
+            then quantity
+            else 0
+        end
+    ) as sales_qty,
 
-    ppvz_spp_prc,
-    ppvz_kvw_prc_base,
-    ppvz_kvw_prc
+    sum(
+        case
+            when supplier_oper_name in (
+                'Возврат',
+                'Сторно продаж',
+                'Корректный возврат'
+            )
+            then quantity
+            else 0
+        end
+    ) as return_qty,
 
-from {{ ref('stg_report') }}
-where operation_date > '2021-12-31' -- В этот день и месяц была проведена только одна и тестовая продажа с возвратом, а с января 22 года начались реальные продажи
+    sum(
+        case
+            when supplier_oper_name in (
+                'Продажа',
+                'Корректная продажа',
+                'Сторно возвратов'
+            )
+            then retail_price_withdisc_rub
+            else 0
+        end
+    ) as sales_retail_price_withdisc_rub,
+
+    sum(
+        case
+            when supplier_oper_name in (
+                'Возврат',
+                'Сторно продаж',
+                'Корректный возврат'
+            )
+            then retail_price_withdisc_rub
+            else 0
+        end
+    ) as return_retail_price_withdisc_rub,
+
+    sum(
+        case
+            when supplier_oper_name in (
+                'Продажа',
+                'Корректная продажа',
+                'Сторно возвратов'
+            )
+            then ppvz_for_pay
+            else 0
+        end
+    ) as sales_for_pay,
+
+    sum(
+        case
+            when supplier_oper_name in (
+                'Возврат',
+                'Сторно продаж',
+                'Корректный возврат'
+            )
+            then ppvz_for_pay
+            else 0
+        end
+    ) as return_for_pay,
+
+    sum(ppvz_vw) as ppvz_vw,
+    sum(ppvz_reward) as ppvz_reward,
+    sum(ppvz_vw_nds) as ppvz_vw_nds,
+
+    sum(
+        case
+            when supplier_oper_name in (
+                'Логистика',
+                'Оплата брака'
+            )
+            then delivery_rub
+            else 0
+        end
+    ) as logistics_expense,
+
+    sum(
+        case
+            when supplier_oper_name = 'Логистика сторно'
+            then delivery_rub
+            else 0
+        end
+    ) as logistics_storno,
+    
+    sum(
+        case
+            when supplier_oper_name in (
+                'Штрафы',
+                'Штрафы и доплаты',
+                'Штраф МП',
+                'Штраф'
+            )
+            then penalty
+            else 0
+        end
+    ) as penalties
+
+from data_agg
+group by operation_date, barcode, stock_name
