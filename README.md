@@ -178,3 +178,13 @@ dbt test
 ```
 
 5. Подключите Power BI к схеме ```public``` в PostgreSQL.
+
+---
+
+## 🤝 Контакты и сотрудничество
+
+Если вам интересно внедрение или улучшение BI-отчетности, а также развитие Data Warehouse, я буду рад продемонстрировать архитектуру данных и дашборды вживую на созвоне.
+
+**Мои контакты:**
+*   **Telegram:** [@ilia_lugovoi](https://t.me/ilia_lugovoi)
+*   **Портфолио:** [ilia-lugovoi.tilda.ws](https://ilia-lugovoi.tilda.ws/)
